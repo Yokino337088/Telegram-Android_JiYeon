@@ -1,6 +1,6 @@
 {
   "name": "telegram-android-dev",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Develop, build, and verify changes in the JiYeon fork of Telegram for Android.",
   "skills": "./skills/",
   "repository": "https://github.com/Yokino337088/Telegram-Android_JiYeon",

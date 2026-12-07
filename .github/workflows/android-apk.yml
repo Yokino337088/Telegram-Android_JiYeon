@@ -48,12 +48,19 @@ jobs:
         run: |
           ./gradlew :TMessagesProj_App:assembleAfatDebug \
             "-Pandroid.injected.build.abi=$ANDROID_ABI" \
+            -Pandroid.injected.testOnly=false \
             --no-daemon --console=plain --stacktrace --max-workers=4
 
       - name: Verify the APK
         run: |
           test -s "$APK_PATH"
           "$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS/apksigner" verify "$APK_PATH"
+          "$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS/aapt2" dump xmltree \
+            --file AndroidManifest.xml "$APK_PATH" > "$RUNNER_TEMP/telegram-manifest.txt"
+          if grep -Eq 'android:testOnly[^=]*=true' "$RUNNER_TEMP/telegram-manifest.txt"; then
+            echo 'The APK requires the ADB test-only installation flag.' >&2
+            exit 1
+          fi
           unzip -Z1 "$APK_PATH" > "$RUNNER_TEMP/telegram-apk-files.txt"
           grep -Fx "lib/$ANDROID_ABI/libtmessages.49.so" "$RUNNER_TEMP/telegram-apk-files.txt"
 
