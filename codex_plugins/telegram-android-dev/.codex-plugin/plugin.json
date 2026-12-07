@@ -1,0 +1,18 @@
+{
+  "name": "telegram-android-dev",
+  "version": "1.0.0",
+  "description": "Develop, build, and verify changes in the JiYeon fork of Telegram for Android.",
+  "skills": "./skills/",
+  "repository": "https://github.com/Yokino337088/Telegram-Android_JiYeon",
+  "interface": {
+    "displayName": "Telegram Android 开发",
+    "shortDescription": "Telegram Android 源码定制、构建出包和真机验证",
+    "developerName": "JiYeon Android",
+    "category": "Developer Tools",
+    "capabilities": ["Skills"],
+    "defaultPrompt": [
+      "定位 Telegram 聊天页的 Java View、主题资源和消息状态入口。",
+      "构建 ARM64 调试 APK，并检查 GitHub Actions 的打包产物。"
+    ]
+  }
+}

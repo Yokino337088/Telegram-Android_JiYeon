@@ -1,0 +1,20 @@
+{
+  "name": "jiyeon-android",
+  "interface": {
+    "displayName": "JiYeon Android"
+  },
+  "plugins": [
+    {
+      "name": "telegram-android-dev",
+      "source": {
+        "source": "local",
+        "path": "./codex_plugins/telegram-android-dev"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
+    }
+  ]
+}
