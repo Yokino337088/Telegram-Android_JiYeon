@@ -105,6 +105,7 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
     private TextView switchLanguageTextView;
     private GradientDrawable startMessagingButtonBackground;
     private TextView startMessagingButton;
+    private TextView guestBrowseButton;
     private FrameLayout frameLayout2;
     private FrameLayout frameContainerView;
 
@@ -190,7 +191,13 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
                 y = oneFourth * 3 + (oneFourth - startMessagingButton.getMeasuredHeight()) / 2;
                 x = (getMeasuredWidth() - startMessagingButton.getMeasuredWidth()) / 2;
                 startMessagingButton.layout(x, y, x + startMessagingButton.getMeasuredWidth(), y + startMessagingButton.getMeasuredHeight());
-                y -= dp(30);
+                int guestY = y + startMessagingButton.getMeasuredHeight();
+                if (guestY + guestBrowseButton.getMeasuredHeight() > bottom - top) {
+                    guestY = Math.max(0, y - guestBrowseButton.getMeasuredHeight());
+                }
+                x = (getMeasuredWidth() - guestBrowseButton.getMeasuredWidth()) / 2;
+                guestBrowseButton.layout(x, guestY, x + guestBrowseButton.getMeasuredWidth(), guestY + guestBrowseButton.getMeasuredHeight());
+                y = Math.min(y, guestY) - dp(30);
                 x = (getMeasuredWidth() - switchLanguageTextView.getMeasuredWidth()) / 2;
                 switchLanguageTextView.layout(x, y - switchLanguageTextView.getMeasuredHeight(), x + switchLanguageTextView.getMeasuredWidth(), y);
 
@@ -388,6 +395,19 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
             presentFragment(new LoginActivity().setIntroView(frameContainerView, startMessagingButton), true);
             destroyed = true;
         });
+
+        guestBrowseButton = new TextView(context);
+        guestBrowseButton.setText(LocaleController.getString(R.string.GuestBrowse));
+        guestBrowseButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        guestBrowseButton.setGravity(Gravity.CENTER);
+        guestBrowseButton.setPadding(dp(16), 0, dp(16), 0);
+        guestBrowseButton.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector)));
+        guestBrowseButton.setOnClickListener(view -> {
+            if (!startPressed) {
+                presentFragment(new GuestChannelsActivity());
+            }
+        });
+        frameContainerView.addView(guestBrowseButton, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 48, Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM));
 
         bottomPages = new BottomPagesView(context, viewPager, 6);
         frameContainerView.addView(bottomPages, LayoutHelper.createFrame(66, 5, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, ICON_HEIGHT_DP + 200, 0, 0));
@@ -967,6 +987,7 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
         logoDrawable.setColorFilter(Theme.multAlpha(getThemedColor(Theme.key_actionBarDefaultTitle), 0.9f), PorterDuff.Mode.MULTIPLY);
         fragmentView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
         switchLanguageTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4));
+        guestBrowseButton.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlueText4));
         startMessagingButton.setTextColor(Theme.getColor(Theme.key_featuredStickers_buttonText));
         startMessagingButton.setBackground(Theme.createSimpleSelectorRoundRectDrawable(dp(24), Color.TRANSPARENT, Theme.getColor(Theme.key_featuredStickers_addButtonPressed)));
         darkThemeDrawable.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_featuredStickers_addButton), PorterDuff.Mode.SRC_IN));
@@ -1026,6 +1047,10 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
             fragmentView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
             if (switchLanguageTextView != null) {
                 switchLanguageTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4));
+            }
+            if (guestBrowseButton != null) {
+                guestBrowseButton.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlueText4));
+                Theme.setSelectorDrawableColor(guestBrowseButton.getBackground(), getThemedColor(Theme.key_listSelector), true);
             }
             if (startMessagingButton != null) {
                 startMessagingButton.setTextColor(Theme.getColor(Theme.key_featuredStickers_buttonText));
