@@ -10,6 +10,7 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
@@ -19,32 +20,45 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.Utilities;
 import org.telegram.messenger.browser.Browser;
 import org.telegram.ui.ActionBar.ActionBar;
+import org.telegram.ui.ActionBar.ActionBarMenuItem;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.GuestAccountStore.Channel;
 
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 
 public class GuestChannelPostsActivity extends BaseFragment {
+    private static final int FAVORITE = 1;
     private static final String PREVIEW_PREFIX = "https://t.me/s/";
     private final String username;
+    private String channelTitle;
     private int requestId;
 
-    GuestChannelPostsActivity(String username) {
-        this.username = username;
+    GuestChannelPostsActivity(Channel channel) {
+        username = channel.username;
+        channelTitle = channel.title;
     }
 
     @Override
     public View createView(Context context) {
-        actionBar.setTitle("@" + username);
+        actionBar.setTitle(channelTitle);
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
+        ActionBarMenuItem favorite = actionBar.createMenu().addItem(FAVORITE, R.drawable.msg_fave);
+        updateFavorite(favorite);
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
             public void onItemClick(int id) {
                 if (id == -1) {
                     finishFragment();
+                } else if (id == FAVORITE) {
+                    if (GuestAccountStore.getInstance().toggleFavorite(new Channel(channelTitle, username))) {
+                        updateFavorite(favorite);
+                    } else {
+                        Toast.makeText(context, getString(R.string.GuestStorageError), Toast.LENGTH_SHORT).show();
+                    }
                 }
             }
         });
@@ -119,7 +133,8 @@ public class GuestChannelPostsActivity extends BaseFragment {
 
     private void showPosts(LinearLayout list, TextView status, String title, ArrayList<Post> posts) {
         if (!title.isEmpty()) {
-            actionBar.setTitle(title);
+            channelTitle = title;
+            actionBar.setTitle(channelTitle);
         }
         if (posts.isEmpty()) {
             status.setText(getString(R.string.GuestChannelNoPosts));
@@ -129,6 +144,15 @@ public class GuestChannelPostsActivity extends BaseFragment {
         for (Post post : posts) {
             addPost(list, post);
         }
+        if (!GuestAccountStore.getInstance().recordVisit(new Channel(channelTitle, username))) {
+            Toast.makeText(list.getContext(), getString(R.string.GuestStorageError), Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void updateFavorite(ActionBarMenuItem item) {
+        boolean saved = GuestAccountStore.getInstance().isFavorite(username);
+        item.setIcon(saved ? R.drawable.msg_unfave : R.drawable.msg_fave);
+        item.setContentDescription(getString(saved ? R.string.GuestRemoveFavorite : R.string.GuestAddFavorite));
     }
 
     private void addPost(LinearLayout list, Post post) {

@@ -4237,6 +4237,17 @@
     <string name="Page6Message">**Telegram** lets you access your messages\nfrom multiple devices.</string>
     <string name="StartMessaging">Start Messaging</string>
     <string name="GuestBrowse">Browse as guest</string>
+    <string name="GuestAccount">Guest account</string>
+    <string name="GuestExit">Exit guest mode</string>
+    <string name="GuestSignIn">Sign in to Telegram</string>
+    <string name="GuestDirectory">Directory</string>
+    <string name="GuestFavorites">Favorites</string>
+    <string name="GuestHistory">History</string>
+    <string name="GuestFavoritesEmpty">No favorite channels to show.</string>
+    <string name="GuestHistoryEmpty">No viewed channels to show.</string>
+    <string name="GuestAddFavorite">Add channel to favorites</string>
+    <string name="GuestRemoveFavorite">Remove channel from favorites</string>
+    <string name="GuestStorageError">Couldn’t save your guest data on this device.</string>
     <string name="GuestChannelsTitle">Public channels</string>
     <string name="GuestChannelsDescription">Search the channel directory or open a public @username or t.me link.</string>
     <string name="GuestChannelHint">Search public channels</string>

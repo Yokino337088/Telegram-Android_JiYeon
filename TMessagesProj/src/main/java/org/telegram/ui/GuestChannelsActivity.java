@@ -17,27 +17,34 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.ActionBar;
+import org.telegram.ui.ActionBar.ActionBarMenuItem;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.GuestAccountStore.Channel;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class GuestChannelsActivity extends BaseFragment {
-    private static final String CHANNEL = "[a-zA-Z][a-zA-Z0-9_]{0,31}";
+    private static final int EXIT_GUEST = 1;
+    private static final int SIGN_IN = 2;
+    private static final String CHANNEL = GuestAccountStore.USERNAME_PATTERN;
     private static final Pattern USERNAME = Pattern.compile("@?(" + CHANNEL + ")");
     private static final Pattern CHANNEL_LINK = Pattern.compile(
             "(?:https?://)?t\\.me/(?:s/)?(" + CHANNEL + ")(?:/[0-9]+)?/?(?:[?#].*)?",
             Pattern.CASE_INSENSITIVE);
-    private static final Channel[] DIRECTORY = {
+    private static final List<Channel> DIRECTORY = Arrays.asList(
             new Channel("Telegram News", "telegram"),
             new Channel("Telegram Tips", "TelegramTips"),
             new Channel("Telegram Contests", "contest"),
@@ -46,20 +53,43 @@ public class GuestChannelsActivity extends BaseFragment {
             new Channel("Pavel Durov", "durov"),
             new Channel("Павел Дуров", "durov_russia"),
             new Channel("Noticias de Telegram", "TelegramES")
-    };
+    );
+
+    private enum Section {
+        DIRECTORY(R.string.GuestDirectory, R.string.GuestChannelNoResults),
+        FAVORITES(R.string.GuestFavorites, R.string.GuestFavoritesEmpty),
+        HISTORY(R.string.GuestHistory, R.string.GuestHistoryEmpty);
+
+        final int title;
+        final int emptyMessage;
+
+        Section(int title, int emptyMessage) {
+            this.title = title;
+            this.emptyMessage = emptyMessage;
+        }
+    }
 
     private final ArrayList<Channel> results = new ArrayList<>();
     private String query = "";
+    private Section section = Section.DIRECTORY;
+    private ChannelAdapter adapter;
+    private TextView empty;
 
     @Override
     public View createView(Context context) {
-        actionBar.setBackButtonImage(R.drawable.ic_ab_back);
         actionBar.setTitle(getString(R.string.GuestChannelsTitle));
+        actionBar.setSubtitle(getString(R.string.GuestAccount));
+        ActionBarMenuItem more = actionBar.createMenu().addItem(0, R.drawable.ic_ab_other);
+        more.setContentDescription(getString(R.string.AccDescrMoreOptions));
+        more.addSubItem(SIGN_IN, getString(R.string.GuestSignIn));
+        more.addSubItem(EXIT_GUEST, getString(R.string.GuestExit));
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
             public void onItemClick(int id) {
-                if (id == -1) {
-                    finishFragment();
+                if (id == SIGN_IN) {
+                    leaveGuest(new LoginActivity(), context);
+                } else if (id == EXIT_GUEST) {
+                    leaveGuest(new IntroActivity(), context);
                 }
             }
         });
@@ -88,23 +118,44 @@ public class GuestChannelsActivity extends BaseFragment {
         search.setText(query);
         root.addView(search, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 16, 0, 16, 8));
 
+        LinearLayout tabs = new LinearLayout(context);
+        for (Section item : Section.values()) {
+            TextView tab = new TextView(context);
+            tab.setText(getString(item.title));
+            tab.setGravity(Gravity.CENTER);
+            tab.setTextSize(14);
+            tab.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector)));
+            tab.setOnClickListener(view -> {
+                if (section != item) {
+                    section = item;
+                    updateTabs(tabs);
+                    search.setText("");
+                    AndroidUtilities.hideKeyboard(search);
+                    search.clearFocus();
+                    refreshResults();
+                }
+            });
+            tabs.addView(tab, new LinearLayout.LayoutParams(0, dp(48), 1));
+        }
+        updateTabs(tabs);
+        root.addView(tabs, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
         FrameLayout resultArea = new FrameLayout(context);
         root.addView(resultArea, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         ListView list = new ListView(context);
         list.setSelector(Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector)));
         resultArea.addView(list, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
-        TextView empty = new TextView(context);
+        empty = new TextView(context);
         empty.setGravity(Gravity.CENTER);
         empty.setPadding(dp(16), 0, dp(16), 0);
         empty.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
-        empty.setText(getString(R.string.GuestChannelNoResults));
         resultArea.addView(empty, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
         list.setEmptyView(empty);
 
-        ChannelAdapter adapter = new ChannelAdapter();
-        updateResults(query);
+        adapter = new ChannelAdapter();
         list.setAdapter(adapter);
+        refreshResults();
         list.setOnItemClickListener((parent, view, position, id) -> openChannel(results.get(position), search));
         search.addTextChangedListener(new TextWatcher() {
             @Override
@@ -113,8 +164,7 @@ public class GuestChannelsActivity extends BaseFragment {
             @Override
             public void onTextChanged(CharSequence text, int start, int before, int count) {
                 query = text.toString();
-                updateResults(query);
-                adapter.notifyDataSetChanged();
+                refreshResults();
             }
 
             @Override
@@ -135,44 +185,69 @@ public class GuestChannelsActivity extends BaseFragment {
         return root;
     }
 
-    private void updateResults(String input) {
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (adapter != null) {
+            refreshResults();
+        }
+    }
+
+    private void updateTabs(LinearLayout tabs) {
+        for (int i = 0; i < tabs.getChildCount(); i++) {
+            TextView tab = (TextView) tabs.getChildAt(i);
+            boolean selected = i == section.ordinal();
+            tab.setSelected(selected);
+            tab.setTextColor(getThemedColor(selected ? Theme.key_windowBackgroundWhiteBlueText4
+                    : Theme.key_windowBackgroundWhiteGrayText));
+        }
+    }
+
+    private void refreshResults() {
+        empty.setText(getString(section.emptyMessage));
         results.clear();
-        String trimmed = input.trim();
+        String trimmed = query.trim();
         String term = trimmed.toLowerCase(Locale.ROOT);
         Matcher direct = USERNAME.matcher(trimmed);
         Matcher link = CHANNEL_LINK.matcher(trimmed);
         String username = direct.matches() ? direct.group(1) : link.matches() ? link.group(1) : null;
 
-        for (Channel channel : DIRECTORY) {
+        List<Channel> channels;
+        GuestAccountStore account = GuestAccountStore.getInstance();
+        if (section == Section.FAVORITES) {
+            channels = account.getFavorites();
+        } else if (section == Section.HISTORY) {
+            channels = account.getHistory();
+        } else {
+            channels = DIRECTORY;
+        }
+        boolean foundUsername = false;
+        for (Channel channel : channels) {
             if (channel.username.equalsIgnoreCase(username)
                     || channel.title.toLowerCase(Locale.ROOT).contains(term)
                     || channel.username.toLowerCase(Locale.ROOT).contains(term)) {
                 results.add(channel);
+                foundUsername |= channel.username.equalsIgnoreCase(username);
             }
         }
-        if (username != null) {
-            for (Channel result : results) {
-                if (result.username.equalsIgnoreCase(username)) {
-                    return;
-                }
-            }
+        if (section == Section.DIRECTORY && username != null && !foundUsername) {
             results.add(new Channel(LocaleController.formatString(R.string.GuestChannelOpenPublic, username), username));
         }
+        adapter.notifyDataSetChanged();
     }
 
     private void openChannel(Channel channel, EditText search) {
         AndroidUtilities.hideKeyboard(search);
         search.clearFocus();
-        presentFragment(new GuestChannelPostsActivity(channel.username));
+        presentFragment(new GuestChannelPostsActivity(channel));
     }
 
-    private static class Channel {
-        final String title;
-        final String username;
-
-        Channel(String title, String username) {
-            this.title = title;
-            this.username = username;
+    private void leaveGuest(BaseFragment next, Context context) {
+        GuestAccountStore account = GuestAccountStore.getInstance();
+        if (!account.setActive(false)) {
+            Toast.makeText(context, getString(R.string.GuestStorageError), Toast.LENGTH_SHORT).show();
+        } else if (!presentFragment(next, true)) {
+            account.setActive(true);
         }
     }
 

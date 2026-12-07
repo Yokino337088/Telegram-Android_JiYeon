@@ -47,6 +47,7 @@ import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.core.graphics.ColorUtils;
@@ -403,8 +404,14 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
         guestBrowseButton.setPadding(dp(16), 0, dp(16), 0);
         guestBrowseButton.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector)));
         guestBrowseButton.setOnClickListener(view -> {
-            if (!startPressed) {
-                presentFragment(new GuestChannelsActivity());
+            if (startPressed) {
+                return;
+            }
+            GuestAccountStore account = GuestAccountStore.getInstance();
+            if (!account.setActive(true)) {
+                Toast.makeText(context, LocaleController.getString(R.string.GuestStorageError), Toast.LENGTH_SHORT).show();
+            } else if (!presentFragment(new GuestChannelsActivity(), true)) {
+                account.setActive(false);
             }
         });
         frameContainerView.addView(guestBrowseButton, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 48, Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM));
